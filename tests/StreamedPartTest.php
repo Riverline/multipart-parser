@@ -684,6 +684,61 @@ class StreamedPartTest extends TestCase
     }
 
     /**
+     * Test that only the line break before the separator is removed from the body
+     */
+    public function testBodyLineBreaksAreKept()
+    {
+        $bodies = array(
+            '',
+            "\r",
+            "\n",
+            "abc\r",
+            "abc\n",
+            "abc\r\n",
+            "abc\n\r",
+            "abc\r\r\r",
+            // Lines are read by chunks of 8191 bytes, the final \r\n is split between two chunks
+            str_repeat('x', 8190),
+            str_repeat('x', 8189)."\r",
+            str_repeat('x', 8191 + 8190),
+            // Other positions around the end of the chunk
+            str_repeat('x', 8189),
+            str_repeat('x', 8191),
+            str_repeat('x', 8190)."\r",
+            str_repeat('x', 8192),
+        );
+
+        foreach ($bodies as $body) {
+            $parts = $this->createMultiPart(
+                'multipart/form-data; boundary=a',
+                "--a\r\n\r\n".$body."\r\n--a\r\n\r\n".$body."\r\n--a--\r\n"
+            )->getParts();
+
+            self::assertCount(2, $parts);
+            // Compared as hexadecimal to get readable failures
+            self::assertSame(bin2hex($body), bin2hex($parts[0]->getBody()));
+            self::assertSame(bin2hex($body), bin2hex($parts[1]->getBody()));
+        }
+    }
+
+    /**
+     * Test that a separator is only detected at the beginning of a line, even after a full chunk
+     */
+    public function testSeparatorInsideALine()
+    {
+        foreach (array('--a', '--a--') as $separator) {
+            $body = str_repeat('x', 8191).$separator."\r\nend";
+            $parts = $this->createMultiPart(
+                'multipart/form-data; boundary=a',
+                "--a\r\n\r\n".$body."\r\n--a--\r\n"
+            )->getParts();
+
+            self::assertCount(1, $parts);
+            self::assertSame(bin2hex($body), bin2hex($parts[0]->getBody()));
+        }
+    }
+
+    /**
      * Test that adjacent separators don't copy the rest of the content for each of them
      */
     public function testAdjacentSeparators()
