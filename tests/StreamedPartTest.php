@@ -739,6 +739,21 @@ class StreamedPartTest extends TestCase
     }
 
     /**
+     * Test that whitespace after a separator is ignored ( transport padding, RFC 2046 )
+     */
+    public function testWhitespaceAfterSeparator()
+    {
+        $parts = $this->createMultiPart(
+            'multipart/form-data; boundary=a',
+            "--a \t\r\n\r\none\r\n--a\t\r\n\r\ntwo \r\n--a-- \r\n"
+        )->getParts();
+
+        self::assertCount(2, $parts);
+        self::assertSame('one', $parts[0]->getBody());
+        self::assertSame('two ', $parts[1]->getBody());
+    }
+
+    /**
      * Test that adjacent separators don't copy the rest of the content for each of them
      */
     public function testAdjacentSeparators()

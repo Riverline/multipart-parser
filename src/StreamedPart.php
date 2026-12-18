@@ -232,7 +232,8 @@ class StreamedPart
             $tail = '';
 
             while ($line = fgets($this->stream, $bufferSize)) {
-                $trimmed = rtrim($line, "\r\n");
+                // Whitespace may follow the separator ( transport padding, RFC 2046 )
+                $trimmed = rtrim($line, " \t\r\n");
 
                 // Search the separator
                 if (('' === $tail || "\n" === substr($tail, -1))
