@@ -229,12 +229,16 @@ class StreamedPart
             $partOffset = 0;
             $endOfBody = false;
             $eofLength = 0;
+            $tail = '';
 
             while ($line = fgets($this->stream, $bufferSize)) {
-                $trimmed = rtrim($line, "\r\n");
+                // Whitespace may follow the separator ( transport padding, RFC 2046 )
+                $trimmed = rtrim($line, " \t\r\n");
 
                 // Search the separator
-                if ($trimmed === $separator || $trimmed === $separator.'--') {
+                if (('' === $tail || "\n" === substr($tail, -1))
+                    && ($trimmed === $separator || $trimmed === $separator.'--')
+                ) {
                     if ($partOffset > 0) {
                         $currentOffset = ftell($this->stream);
                         $partLength = $currentOffset - $partOffset - strlen($line) - $eofLength;
@@ -272,8 +276,10 @@ class StreamedPart
                     $partOffset = ftell($this->stream);
                 }
 
-                // Get end of line length (should be 2)
-                $eofLength = strlen($line) - strlen($trimmed);
+                // Only one line break belongs to the delimiter. Keep the last two bytes read,
+                // fgets() may split a long line between \r and \n
+                $tail = substr($tail.$line, -2);
+                $eofLength = ("\r\n" === $tail) ? 2 : (("\n" === substr($tail, -1)) ? 1 : 0);
             }
 
 
